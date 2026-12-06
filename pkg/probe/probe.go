@@ -131,6 +131,10 @@ func VerifyDstPortMatches(observed uint16, num, first uint16, t [4]uint32) bool 
 	return observed == expected
 }
 
+func tcpHeaderCaptured(tcp *layers.TCP) bool {
+	return int(tcp.DataOffset)*4 <= len(tcp.LayerContents())
+}
+
 // ipIDFromTuple derives a 16-bit IP ID from a validation tuple.
 func ipIDFromTuple(t [4]uint32) uint16 {
 	return uint16(t[2] >> 16)

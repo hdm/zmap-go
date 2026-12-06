@@ -1,6 +1,7 @@
 package probe
 
 import (
+	"encoding/binary"
 	"net"
 	"testing"
 
@@ -72,6 +73,42 @@ func TestTCPSynRejectsForeign(t *testing.T) {
 	pkt := gopacket.NewPacket(buf.Bytes(), layers.LayerTypeIPv4, gopacket.Default)
 	if _, ok := mod.ValidatePacket(pkt, v, src, 33000, 33009); ok {
 		t.Fatal("should not validate")
+	}
+}
+
+func TestTCPProbeRejectsTruncatedOptions(t *testing.T) {
+	v, _ := validate.NewFromSeed(7)
+	src := net.IPv4(10, 0, 0, 1)
+	remote := net.IPv4(10, 0, 0, 2)
+	modules := []Module{
+		&TCPSyn{Style: packet.StyleWindows, SrcPortFirst: 33000, SrcPortLast: 33009},
+		&TCPSynAck{SrcPortFirst: 33000, SrcPortLast: 33009},
+	}
+
+	for _, mod := range modules {
+		t.Run(mod.Name(), func(t *testing.T) {
+			tup := v.GenWords(ipBE(src), ipBE(remote), 80, 0)
+			srcPort := SrcPortFor(10, 33000, tup)
+			tcp := make([]byte, 20)
+			binary.BigEndian.PutUint16(tcp[0:2], 80)
+			binary.BigEndian.PutUint16(tcp[2:4], srcPort)
+			binary.BigEndian.PutUint32(tcp[8:12], tup[0]+1)
+			tcp[12] = 15 << 4
+			tcp[13] = 0x12 // SYN+ACK
+
+			ip := &layers.IPv4{
+				Version: 4, IHL: 5, TTL: 64, Protocol: layers.IPProtocolTCP,
+				SrcIP: remote, DstIP: src,
+			}
+			buf := gopacket.NewSerializeBuffer()
+			if err := gopacket.SerializeLayers(buf, packet.SerializeOptions, ip, gopacket.Payload(tcp)); err != nil {
+				t.Fatal(err)
+			}
+			reply := gopacket.NewPacket(buf.Bytes(), layers.LayerTypeIPv4, gopacket.Default)
+			if _, ok := mod.ValidatePacket(reply, v, src, 33000, 33009); ok {
+				t.Fatal("accepted a TCP header whose advertised options were not captured")
+			}
+		})
 	}
 }
 

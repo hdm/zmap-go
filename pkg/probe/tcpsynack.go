@@ -69,6 +69,9 @@ func (m *TCPSynAck) ValidatePacket(p gopacket.Packet, v *validate.Validator,
 		return nil, false
 	}
 	tcp := tcpL.(*layers.TCP)
+	if !tcpHeaderCaptured(tcp) {
+		return nil, false
+	}
 	remotePort := uint16(tcp.SrcPort)
 	ourPort := uint16(tcp.DstPort)
 	t := v.GenWords(ipBE(srcIP), ipBE(ip.SrcIP), uint32(remotePort), 0)
