@@ -23,7 +23,9 @@ func Parse(definition string) (*Config, error) {
 	if definition == "*" {
 		conf.Ports = make([]uint16, 0, 1<<16)
 		for port := 0; port <= 0xFFFF; port++ {
-			conf.add(uint16(port))
+			if err := conf.add(uint16(port)); err != nil {
+				return nil, err
+			}
 		}
 		return conf, nil
 	}
@@ -50,7 +52,9 @@ func Parse(definition string) (*Config, error) {
 				return nil, fmt.Errorf("invalid port range %d-%d", first, last)
 			}
 			for port := first; port <= last; port++ {
-				conf.add(uint16(port))
+				if err := conf.add(uint16(port)); err != nil {
+					return nil, err
+				}
 			}
 			continue
 		}
@@ -59,7 +63,9 @@ func Parse(definition string) (*Config, error) {
 		if err != nil {
 			return nil, err
 		}
-		conf.add(uint16(port))
+		if err := conf.add(uint16(port)); err != nil {
+			return nil, err
+		}
 	}
 	return conf, nil
 }
@@ -68,9 +74,13 @@ func (c *Config) Contains(port uint16) bool {
 	return c.bitmap != nil && c.bitmap.Check(port)
 }
 
-func (c *Config) add(port uint16) {
+func (c *Config) add(port uint16) error {
+	if len(c.Ports) >= 1<<16 {
+		return fmt.Errorf("too many target ports (maximum %d)", 1<<16)
+	}
 	c.Ports = append(c.Ports, port)
 	c.bitmap.Set(port)
+	return nil
 }
 
 func parseOne(value string) (int, error) {

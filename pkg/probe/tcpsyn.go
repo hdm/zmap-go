@@ -112,6 +112,9 @@ func (m *TCPSyn) ValidatePacket(p gopacket.Packet, v *validate.Validator,
 		return nil, false
 	}
 	tcp := tcpL.(*layers.TCP)
+	if !tcpHeaderCaptured(tcp) {
+		return nil, false
+	}
 	// reply: src=remote, dst=us. dport is our former sport. sport is the
 	// remote port we probed.
 	remoteIP := ip.SrcIP
